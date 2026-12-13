@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iquitos Limpia - Plataforma Ciudadana y Municipal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet.js para Mapa Cartográfico Real de Iquitos -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .screen { display: none; }
+        .screen.active { display: flex; }
+
+        /* Mapa Leaflet */
+        #real-iquitos-map, #municipal-map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .leaflet-control-attribution {
+            font-size: 9px !important;
+            background: rgba(255, 255, 255, 0.8) !important;
+        }
+        .custom-pin-green {
+            background-color: #15803d;
+            border: 2.5px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 11px;
+        }
+        .custom-pin-red {
+            background-color: #dc2626;
+            border: 2.5px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(220, 38, 38, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 11px;
+        }
+        .truck-marker {
+            background-color: #1e40af;
+            border: 2px solid #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+        }
+        .user-gps-dot {
+            background-color: #2563eb;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-0 sm:p-4 bg-gray-950">
+
+    <!-- Contenedor Principal (Viewport Móvil Realista) -->
+    <div class="w-full sm:max-w-[420px] h-screen sm:h-[850px] bg-white sm:rounded-[2.25rem] shadow-2xl overflow-hidden flex flex-col relative border-0 sm:border-[8px] sm:border-gray-900">
+        
+        <!-- Barra Superior de Sistema + Selector de Rol Real (Vecino / Municipalidad) -->
+        <div class="bg-gray-900 text-white px-4 pt-2 pb-2 flex justify-between items-center text-[11px] font-medium shrink-0 z-40">
+            <div class="flex items-center gap-2">
+                <span id="clock" class="font-semibold">09:59</span>
+                <span class="text-gray-400">• Iquitos, PE</span>
+            </div>
+            <!-- Switch Real entre App Ciudadana y Central Municipal -->
+            <div class="flex items-center bg-gray-800 rounded-lg p-0.5 border border-gray-700">
+                <button id="role-citizen-btn" onclick="switchAppMode('citizen')" class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-semibold transition">
+                    Ciudadano
+                </button>
+                <button id="role-muni-btn" onclick="switchAppMode('municipal')" class="px-2 py-0.5 rounded-md text-gray-300 hover:text-white text-[10px] font-semibold transition flex items-center gap-1">
+                    <span>Central MPM</span>
+                    <span id="muni-alert-badge" class="bg-red-600 text-white text-[9px] px-1 rounded-full">2</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             PANTALLA 1: BIENVENIDA E INICIO OPERATIVO
+             ========================================== -->
+        <section id="screen-1" class="screen active flex-col flex-1 justify-between p-6 bg-gradient-to-b from-emerald-50/80 via-white to-blue-50/40 overflow-y-auto no-scrollbar">
+            <div class="pt-1">
+                <!-- Etiqueta de Bienvenida -->
+                <div class="inline-flex items-center gap-2 bg-emerald-100/80 text-emerald-900 px-3 py-1 rounded-full text-[11px] font-bold mb-4 border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    <span>¡Bienvenido a Iquitos Limpia!</span>
+                </div>
+
+                <!-- Logotipo Institucional (Contenedor verde + hoja + río Amazonas) -->
+                <div class="flex items-center gap-3.5 mb-4">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center text-white shadow-md shrink-0 relative">
+                        <i class="fas fa-dumpster text-2xl"></i>
+                        <span class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-blue-600 border-2 border-white flex items-center justify-center text-xs shadow-sm">
+                            <i class="fas fa-leaf"></i>
+                        </span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-2xl font-extrabold tracking-tight text-blue-900">IQUITOS</span>
+                            <span class="text-2xl font-extrabold tracking-tight text-emerald-700">LIMPIA</span>
+                        </div>
+                        <p class="text-xs text-gray-600 font-medium">Tu ciudad y el río Amazonas más limpios</p>
+                    </div>
+                </div>
+
+                <h1 class="text-xl font-extrabold text-gray-900 leading-snug">
+                    ¡Hola, vecino! Juntos cuidamos nuestras calles y ríos
+                </h1>
+                <p class="text-xs text-gray-600 mt-1.5 leading-relaxed">
+                    Una herramienta fácil y rápida para reportar acumulación de basura, ver el mapa de recolección en vivo y ganar eco-puntos por ayudar a tu barrio.
+                </p>
+            </div>
+
+            <!-- Cómo funciona en 3 pasos simples -->
+            <div class="bg-white border border-gray-200/90 rounded-2xl p-3.5 my-2.5 shadow-sm space-y-2.5">
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">¿Cómo funciona?</p>
+                <div class="flex items-center gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">1</div>
+                    <p class="text-xs text-gray-700"><span class="font-bold text-gray-900">Toma una foto o dicta tu voz</span> donde veas basura acumulada.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-200">2</div>
+                    <p class="text-xs text-gray-700"><span class="font-bold text-gray-900">La central municipal recibe la alerta</span> con tu ubicación GPS exacta.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 font-bold text-xs flex items-center justify-center shrink-0 border border-amber-200">3</div>
+                    <p class="text-xs text-gray-700"><span class="font-bold text-gray-900">El camión pasa a las 4:00 pm</span> y ganas <span class="font-bold text-emerald-700">+50 puntos</span> por reciclar.</p>
+                </div>
+            </div>
+
+            <!-- Panel Compacto de Estado en Vivo -->
+            <div class="bg-gray-900 text-white rounded-2xl p-3.5 mb-2.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Actividad Hoy en Iquitos</span>
+                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> En línea
+                    </span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-gray-800/90 p-2 rounded-xl">
+                        <p class="text-base font-extrabold text-emerald-400" id="stat-clean">18</p>
+                        <p class="text-[10px] text-gray-300">Vacíos</p>
+                    </div>
+                    <div class="bg-gray-800/90 p-2 rounded-xl">
+                        <p class="text-base font-extrabold text-red-400" id="stat-full">2</p>
+                        <p class="text-[10px] text-gray-300">Por recoger</p>
+                    </div>
+                    <div class="bg-gray-800/90 p-2 rounded-xl">
+                        <p class="text-base font-extrabold text-blue-300">4:00 pm</p>
+                        <p class="text-[10px] text-gray-300">Camión</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones Principales -->
+            <div class="space-y-2 pb-1">
+                <button onclick="goToScreen(2)" class="w-full py-4 px-5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2.5">
+                    <i class="fas fa-camera text-base"></i>
+                    <span>COMENZAR Y REPORTAR BASURA</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="goToScreen(3)" class="py-2.5 px-3 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i class="fas fa-map-marked-alt text-emerald-700"></i>
+                        <span>Explorar Mapa</span>
+                    </button>
+                    <button onclick="goToScreen(7)" class="py-2.5 px-3 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i class="fas fa-robot text-blue-700"></i>
+                        <span>Asistente IA</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 2: REGISTRO / VOZ ("DICTA TU REPORTE")
+             ========================================== -->
+        <section id="screen-2" class="screen flex-col flex-1 bg-gray-50 overflow-y-auto no-scrollbar">
+            <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <button onclick="goToScreen(1)" class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-700">
+                        <i class="fas fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">Registro y Dictado por Voz</h2>
+                        <p class="text-[11px] text-gray-500">Identificación rápida sin contraseñas</p>
+                    </div>
+                </div>
+            </header>
+
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                <div class="bg-white p-4 rounded-2xl border border-gray-200 space-y-3.5 shadow-sm">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre completo</label>
+                        <input type="text" id="input-nombre" placeholder="Ej. María Mendoza" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Barrio / Sector en Iquitos</label>
+                        <select id="input-barrio" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                            <option value="Iquitos Centro (Plaza de Armas)">Iquitos Centro (Plaza de Armas)</option>
+                            <option value="Belén (Mercado / Zona Baja)">Belén (Mercado / Zona Baja)</option>
+                            <option value="Punchana (Av. La Marina)">Punchana (Av. La Marina)</option>
+                            <option value="San Juan Bautista (Av. Quiñones)">San Juan Bautista (Av. Quiñones)</option>
+                            <option value="Moronacocha">Moronacocha</option>
+                            <option value="Nanay / Bellavista">Nanay / Bellavista</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Número de celular (WhatsApp)</label>
+                        <input type="tel" id="input-celular" placeholder="Ej. 965 842 110" class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-emerald-600 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Botón de Micrófono Real "Dicta tu reporte" -->
+                <div class="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center gap-3.5">
+                        <button id="btn-voice-reg" onclick="toggleVoiceReg()" class="w-14 h-14 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white flex items-center justify-center shrink-0 shadow-sm transition">
+                            <i class="fas fa-microphone text-xl"></i>
+                        </button>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-bold text-gray-900">Dicta tu reporte</p>
+                            <p id="voice-reg-status" class="text-xs text-gray-500 mt-0.5 leading-snug">
+                                Toca el micrófono y di qué ocurre (ej. "Contenedor lleno en Jr. Próspero")
+                            </p>
+                        </div>
+                    </div>
+                    <div id="voice-transcript-box" class="hidden mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 font-medium"></div>
+                </div>
+
+                <button onclick="saveRegistrationAndNext()" class="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <span>Continuar al Mapa de Iquitos</span>
+                    <i class="fas fa-arrow-right text-xs"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 3: PANTALLA PRINCIPAL - MAPA REAL DE IQUITOS
+             ========================================== -->
+        <section id="screen-3" class="screen flex-col flex-1 bg-gray-100 overflow-hidden">
+            <!-- Header Usuario -->
+            <header class="bg-white border-b border-gray-200 px-4 py-2.5 flex items-center justify-between shrink-0 z-20">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-xs" id="avatar-initials">IQ</div>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900 leading-tight" id="user-greeting">Vecino</h2>
+                        <p class="text-[11px] text-gray-500 truncate max-w-[170px]" id="header-barrio">Iquitos Centro</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="locateUserOnMap()" title="Mi ubicación GPS real" class="w-8 h-8 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 flex items-center justify-center text-xs">
+                        <i class="fas fa-location-crosshairs"></i>
+                    </button>
+                    <button onclick="goToScreen(6)" class="bg-gray-900 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                        <i class="fas fa-award text-amber-400"></i>
+                        <span id="header-points">120 pts</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Barra de Filtros y Leyenda -->
+            <div class="bg-white px-3 py-2 border-b border-gray-200 flex items-center gap-1.5 text-xs font-medium shrink-0 z-20">
+                <button onclick="filterMapPins('all')" id="filter-all" class="flex-1 py-1.5 px-2 rounded-lg bg-gray-900 text-white">
+                    Todos
+                </button>
+                <button onclick="filterMapPins('green')" id="filter-green" class="flex-1 py-1.5 px-2 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Vacío
+                </button>
+                <button onclick="filterMapPins('red')" id="filter-red" class="flex-1 py-1.5 px-2 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Lleno
+                </button>
+            </div>
+
+            <!-- Mapa Interactivo Real -->
+            <div class="relative flex-1 overflow-hidden">
+                <div id="real-iquitos-map"></div>
+
+                <!-- Indicador superior de interacción con el mapa -->
+                <div class="absolute top-2.5 left-3 right-3 z-[450] pointer-events-none flex justify-center">
+                    <div class="bg-white/95 backdrop-blur-sm border border-gray-200 shadow-sm px-3 py-1 rounded-full text-[11px] text-gray-700 font-medium">
+                        Toca un punto o cualquier calle del mapa para ubicar
+                    </div>
+                </div>
+
+                <!-- Tarjeta Detalle de Punto Seleccionado -->
+                <div id="map-info-card" class="hidden absolute top-11 left-3 right-3 bg-white p-3.5 rounded-xl shadow-xl border border-gray-200 z-[500]">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="pin-status-dot" class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+                                <p id="pin-title" class="font-bold text-sm text-gray-900">Punto</p>
+                            </div>
+                            <p id="pin-status" class="text-xs font-medium text-gray-600 mt-0.5">Estado</p>
+                            <p id="pin-schedule" class="text-[11px] text-blue-700 font-medium mt-0.5">Recojo: Hoy 4:00 pm</p>
+                        </div>
+                        <button onclick="document.getElementById('map-info-card').classList.add('hidden')" class="text-gray-400 hover:text-gray-700 p-1">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-gray-100 flex justify-between items-center">
+                        <span class="text-[10px] text-gray-400 font-mono" id="pin-coords-text">-3.7491, -73.2442</span>
+                        <button onclick="reportFromSelectedPin()" class="bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-emerald-800">
+                            Reportar este punto →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Botón Flotante de Cámara -->
+                <div class="absolute bottom-4 left-4 right-4 z-[500]">
+                    <button onclick="goToScreen(4)" class="w-full py-3.5 px-5 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2.5 transition">
+                        <i class="fas fa-camera text-base"></i>
+                        <span>CÁMARA • REPORTAR PUNTO</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 4: REPORTE CON CÁMARA REAL, IA VISION Y VOZ
+             ========================================== -->
+        <section id="screen-4" class="screen flex-col flex-1 bg-gray-50 overflow-y-auto no-scrollbar">
+            <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <button onclick="goToScreen(3)" class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-700">
+                        <i class="fas fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">Reportar Residuos</h2>
+                        <p class="text-[11px] text-emerald-700 font-medium truncate max-w-[210px]" id="report-gps-label">GPS: Iquitos Centro</p>
+                    </div>
+                </div>
+                <span class="text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">+50 pts</span>
+            </header>
+
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                <!-- Visor Fotográfico Real -->
+                <div class="bg-gray-900 rounded-2xl h-48 relative overflow-hidden flex flex-col items-center justify-center text-white border border-gray-300 shadow-inner">
+                    <video id="live-camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+                    <canvas id="captured-photo-canvas" class="hidden w-full h-full object-cover"></canvas>
+                    <img id="uploaded-photo-preview" class="hidden w-full h-full object-cover" alt="Foto capturada" />
+
+                    <!-- Estado Inicial -->
+                    <div id="camera-placeholder" class="flex flex-col items-center text-center p-4">
+                        <div class="w-11 h-11 rounded-full bg-gray-800 flex items-center justify-center mb-2">
+                            <i class="fas fa-camera text-lg text-gray-300"></i>
+                        </div>
+                        <p class="text-xs text-gray-300 font-medium">Toma una foto o selecciona de galería</p>
+                        <p class="text-[10px] text-gray-400 mt-0.5">La IA clasificará automáticamente el residuo</p>
+                    </div>
+
+                    <!-- Overlay de Análisis IA en progreso -->
+                    <div id="ai-analyzing-overlay" class="hidden absolute inset-0 bg-black/75 flex flex-col items-center justify-center p-4 text-center z-20">
+                        <i class="fas fa-circle-notch fa-spin text-2xl text-emerald-400 mb-2"></i>
+                        <p class="text-xs font-bold text-white">Analizando imagen con IA...</p>
+                        <p class="text-[10px] text-gray-300 mt-0.5">Detectando tipo de residuo y nivel de llenado</p>
+                    </div>
+
+                    <!-- Barra de resultado IA sobre la imagen -->
+                    <div id="photo-metadata-bar" class="hidden absolute bottom-0 inset-x-0 bg-black/80 px-3 py-1.5 flex items-center justify-between text-[10px] text-gray-100 z-10">
+                        <span id="ai-detection-badge" class="font-semibold text-emerald-400"><i class="fas fa-robot mr-1"></i> IA: Contenedor Lleno</span>
+                        <span id="photo-timestamp" class="font-mono text-gray-300">GPS OK</span>
+                    </div>
+                </div>
+
+                <input type="file" id="file-photo-input" accept="image/*" capture="environment" class="hidden" onchange="handleFilePhoto(event)">
+
+                <!-- Botón de Cámara y Botón de Micrófono -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="triggerCamera()" class="py-3 px-3 bg-gray-900 hover:bg-gray-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm">
+                        <i class="fas fa-camera"></i>
+                        <span id="btn-cam-label">Tomar Foto</span>
+                    </button>
+
+                    <button id="btn-voice-rep" onclick="toggleVoiceReport()" class="py-3 px-3 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm">
+                        <i class="fas fa-microphone"></i>
+                        <span>Dictar Voz</span>
+                    </button>
+                </div>
+
+                <!-- Subir de galería -->
+                <button onclick="document.getElementById('file-photo-input').click()" class="w-full py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5">
+                    <i class="fas fa-folder-open text-gray-500"></i>
+                    <span>Subir fotografía desde el dispositivo</span>
+                </button>
+
+                <!-- Clasificación (Auto-seleccionada por IA o manual) -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-[11px] font-semibold text-gray-600">Clasificación del residuo</label>
+                        <span id="ai-confidence-label" class="text-[10px] text-emerald-700 font-semibold hidden">Detectado por IA</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
+                        <button type="button" onclick="selectWasteType(this, 'Contenedor Lleno')" data-type="Contenedor Lleno" class="waste-chip py-2 px-1 rounded-lg bg-emerald-700 text-white border border-emerald-700 text-center">
+                            Contenedor
+                        </button>
+                        <button type="button" onclick="selectWasteType(this, 'Plástico')" data-type="Plástico" class="waste-chip py-2 px-1 rounded-lg bg-white text-gray-700 border border-gray-300 text-center">
+                            Plástico
+                        </button>
+                        <button type="button" onclick="selectWasteType(this, 'Orgánico')" data-type="Orgánico" class="waste-chip py-2 px-1 rounded-lg bg-white text-gray-700 border border-gray-300 text-center">
+                            Orgánico
+                        </button>
+                        <button type="button" onclick="selectWasteType(this, 'Desmonte')" data-type="Desmonte" class="waste-chip py-2 px-1 rounded-lg bg-white text-gray-700 border border-gray-300 text-center">
+                            Desmonte
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Detalle escrito o transcrito -->
+                <div class="bg-white p-2.5 rounded-xl border border-gray-300">
+                    <textarea id="report-details" rows="2" placeholder="Dirección exacta o referencia (ej. Frente al mercado, esquina con Jr. Putumayo)..." class="w-full text-xs text-gray-900 focus:outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Botón Enviar Reporte -->
+                <button onclick="submitReport()" class="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fas fa-paper-plane"></i>
+                    <span>ENVIAR REPORTE</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 5: CONFIRMACIÓN Y WHATSAPP MUNICIPAL
+             ========================================== -->
+        <section id="screen-5" class="screen flex-col flex-1 bg-white overflow-y-auto no-scrollbar">
+            <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                <span class="font-bold text-sm text-gray-900">Constancia de Reporte</span>
+                <button onclick="goToScreen(3)" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800">
+                    Ver en Mapa
+                </button>
+            </header>
+
+            <div class="p-5 flex-1 flex flex-col justify-between">
+                <div class="text-center pt-2">
+                    <div class="w-16 h-16 bg-emerald-50 border-2 border-emerald-200 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <i class="fas fa-check text-3xl text-emerald-700"></i>
+                    </div>
+                    <h2 class="text-2xl font-extrabold text-gray-900">¡Reporte enviado!</h2>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Código de seguimiento: <span class="font-bold text-gray-900" id="report-ticket">#IQ-204</span>
+                    </p>
+                </div>
+
+                <!-- Tarjeta de Horario y Puntos -->
+                <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4 space-y-3.5 my-3">
+                    <div class="flex items-center gap-3 pb-3 border-b border-gray-200">
+                        <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fas fa-truck text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-medium text-gray-500">Programación de recojo</p>
+                            <p class="text-sm font-bold text-gray-900">El camión pasará hoy a las <span class="text-blue-700 font-extrabold">4:00 pm</span></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                <i class="fas fa-star text-lg"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] font-medium text-gray-500">Puntos ganados por reciclar</p>
+                                <p class="text-sm font-bold text-gray-900">+50 puntos sumados</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-extrabold text-gray-900 bg-white border border-gray-300 px-2.5 py-1.5 rounded-lg" id="total-points-badge">170 pts</span>
+                    </div>
+                </div>
+
+                <!-- Botón directo a WhatsApp de la Municipalidad -->
+                <div class="space-y-2.5 pb-1">
+                    <a id="whatsapp-btn" href="https://wa.me/51965000000" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-5 bg-[#128C7E] hover:bg-[#075E54] text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2.5">
+                        <i class="fab fa-whatsapp text-xl"></i>
+                        <span>WhatsApp de la Municipalidad</span>
+                    </a>
+                    <button onclick="switchAppMode('municipal')" class="w-full py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold text-xs rounded-xl transition">
+                        Ver cómo lo recibe la Central Municipal →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 6: HISTORIAL Y CANJE DE ECO-PUNTOS
+             ========================================== -->
+        <section id="screen-6" class="screen flex-col flex-1 bg-gray-50 overflow-y-auto no-scrollbar">
+            <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                <h2 class="text-base font-bold text-gray-900">Mis Puntos y Reportes</h2>
+                <span class="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg" id="history-points-badge">120 pts</span>
+            </header>
+
+            <div class="p-4 space-y-4">
+                <!-- Tarjeta de Puntos y Canje -->
+                <div class="bg-gray-900 rounded-2xl p-4 text-white">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs text-gray-400">Saldo acumulado</p>
+                            <p class="text-2xl font-extrabold mt-0.5" id="history-points-title">120 puntos</p>
+                        </div>
+                        <button onclick="redeemPoints()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                            Canjear (100 pts)
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-gray-300 mt-2">Canjea tus puntos por bolsas compostables, abono orgánico o descuentos en comercios aliados de Iquitos.</p>
+                </div>
+
+                <!-- Código QR generado al canjear -->
+                <div id="redeem-voucher-box" class="hidden bg-white border-2 border-dashed border-emerald-600 rounded-2xl p-3.5 text-center">
+                    <p class="text-xs font-bold text-emerald-800">Vale Digital Generado</p>
+                    <p class="text-[11px] text-gray-600 mt-0.5">Presenta este código en el Punto Limpio Plaza 28 de Julio:</p>
+                    <p id="voucher-code-text" class="font-mono text-base font-extrabold text-gray-900 my-1.5 bg-gray-100 py-1 rounded">VALE-IQ-8492</p>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Mis Reportes Enviados</h3>
+                    <div id="reports-history-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 7: ASISTENTE IA REAL (TEXTO Y VOZ)
+             ========================================== -->
+        <section id="screen-7" class="screen flex-col flex-1 bg-gray-50 overflow-hidden">
+            <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-700 text-white flex items-center justify-center text-sm">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">Asistente IA Iquitos Limpia</h2>
+                        <p class="text-[11px] text-emerald-700 font-medium">En línea • Responde horarios y reciclaje</p>
+                    </div>
+                </div>
+            </header>
+
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 no-scrollbar">
+                <div class="bg-white p-3 rounded-2xl rounded-tl-none border border-gray-200 max-w-[85%] text-xs text-gray-800 shadow-sm">
+                    ¡Hola! Soy el asistente de <b>Iquitos Limpia</b>. Pregúntame por texto o micrófono a qué hora pasa el camión por tu calle, dónde dejar vidrio o cómo separar residuos.
+                </div>
+            </div>
+
+            <!-- Preguntas rápidas -->
+            <div class="px-3 py-2 bg-gray-100 border-t border-gray-200 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                <button onclick="sendQuickChat('¿A qué hora pasa el camión por mi calle?')" class="whitespace-nowrap bg-white text-gray-700 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-gray-300">
+                    ¿A qué hora pasa el camión?
+                </button>
+                <button onclick="sendQuickChat('¿Dónde boto el vidrio en Iquitos?')" class="whitespace-nowrap bg-white text-gray-700 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-gray-300">
+                    ¿Dónde boto el vidrio?
+                </button>
+                <button onclick="sendQuickChat('¿Cómo separo mi basura?')" class="whitespace-nowrap bg-white text-gray-700 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-gray-300">
+                    ¿Cómo separo mi basura?
+                </button>
+            </div>
+
+            <div class="p-2.5 bg-white border-t border-gray-200 flex items-center gap-2 shrink-0">
+                <button id="btn-voice-chat" onclick="toggleVoiceChat()" class="w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-blue-700 flex items-center justify-center shrink-0">
+                    <i class="fas fa-microphone text-xs"></i>
+                </button>
+                <input type="text" id="chat-input" onkeypress="if(event.key==='Enter') sendChatMessage()" placeholder="Escribe o dicta tu pregunta..." class="flex-1 bg-gray-100 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none">
+                <button onclick="sendChatMessage()" class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                    <i class="fas fa-paper-plane text-xs"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             PANTALLA 8: CENTRAL MUNICIPAL EN TIEMPO REAL (MPM)
+             ========================================== -->
+        <section id="screen-8" class="screen flex-col flex-1 bg-gray-100 overflow-hidden">
+            <header class="bg-blue-950 text-white px-4 py-3 flex items-center justify-between shrink-0">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <h2 class="text-sm font-bold">Central Municipal • Maynas</h2>
+                    </div>
+                    <p class="text-[11px] text-blue-200">Monitoreo en tiempo real y analítica predictiva</p>
+                </div>
+                <button onclick="switchAppMode('citizen')" class="bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+                    Salir
+                </button>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-3 no-scrollbar">
+                <!-- Analítica Predictiva -->
+                <div class="bg-white border border-gray-200 rounded-2xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                            <i class="fas fa-chart-bar text-blue-700"></i> Predicción de Demanda Semanal
+                        </span>
+                        <span class="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded">Prioridad Alta</span>
+                    </div>
+                    <div class="space-y-2 text-[11px]">
+                        <div>
+                            <div class="flex justify-between font-medium text-gray-700 mb-0.5">
+                                <span>Mercado de Belén (Sábados)</span>
+                                <span class="text-red-600 font-bold">94% capacidad</span>
+                            </div>
+                            <div class="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                <div class="bg-red-600 h-full w-[94%]"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between font-medium text-gray-700 mb-0.5">
+                                <span>Av. La Marina - Punchana</span>
+                                <span class="text-amber-600 font-bold">76% capacidad</span>
+                            </div>
+                            <div class="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                <div class="bg-amber-500 h-full w-[76%]"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Reportes Ciudadanos en Tiempo Real -->
+                <div>
+                    <h3 class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Reportes Activos para Despacho</h3>
+                    <div id="municipal-reports-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             BARRA DE NAVEGACIÓN INFERIOR (APP CIUDADANA)
+             ========================================== -->
+        <nav id="bottom-nav" class="hidden bg-white border-t border-gray-200 px-2 py-1.5 justify-around items-center shrink-0 z-30">
+            <button onclick="goToScreen(3)" id="nav-3" class="nav-item flex flex-col items-center justify-center py-1 px-3 text-emerald-700 font-semibold">
+                <i class="fas fa-map-marked-alt text-base mb-0.5"></i>
+                <span class="text-[10px]">Mapa</span>
+            </button>
+            <button onclick="goToScreen(4)" id="nav-4" class="nav-item flex flex-col items-center justify-center py-1 px-3 text-gray-400 font-medium">
+                <i class="fas fa-camera text-base mb-0.5"></i>
+                <span class="text-[10px]">Reportar</span>
+            </button>
+            <button onclick="goToScreen(7)" id="nav-7" class="nav-item flex flex-col items-center justify-center py-1 px-3 text-gray-400 font-medium">
+                <i class="fas fa-robot text-base mb-0.5"></i>
+                <span class="text-[10px]">Asistente IA</span>
+            </button>
+            <button onclick="goToScreen(6)" id="nav-6" class="nav-item flex flex-col items-center justify-center py-1 px-3 text-gray-400 font-medium">
+                <i class="fas fa-award text-base mb-0.5"></i>
+                <span class="text-[10px]">Puntos</span>
+            </button>
+        </nav>
+
+        <!-- Notificación Toast -->
+        <div id="toast-msg" class="hidden absolute top-11 left-4 right-4 bg-gray-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 z-[600]">
+            <i class="fas fa-check-circle text-emerald-400"></i>
+            <span id="toast-text">Mensaje</span>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN API GEMINI (IA VISIÓN Y CHAT)
+        // ==========================================
+        const apiKey = "";
+        const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // ==========================================
+        // ESTADO DE LA APLICACIÓN Y DATOS REALES DE IQUITOS
+        // ==========================================
+        const defaultPins = [
+            { id: 1, lugar: 'Plaza de Armas de Iquitos', estado: 'Contenedor Vacío', status: 'green', lat: -3.7491, lng: -73.2442, horario: 'Hoy 4:00 pm', tipo: 'Contenedor' },
+            { id: 2, lugar: 'Mercado de Belén', estado: 'Contenedor Lleno (Urgente)', status: 'red', lat: -3.7585, lng: -73.2468, horario: 'Camión en ruta • 4:00 pm', tipo: 'Contenedor Lleno' },
+            { id: 3, lugar: 'Av. Abelardo Quiñones cdra. 4', estado: 'Contenedor Vacío', status: 'green', lat: -3.7680, lng: -73.2665, horario: 'Hoy 5:30 pm', tipo: 'Contenedor' },
+            { id: 4, lugar: 'Jr. Putumayo / Malecón Tarapacá', estado: 'Contenedor Lleno', status: 'red', lat: -3.7475, lng: -73.2415, horario: 'Hoy 4:00 pm', tipo: 'Plástico' },
+            { id: 5, lugar: 'Plaza Miguel Grau - Punchana', estado: 'Contenedor Vacío', status: 'green', lat: -3.7295, lng: -73.2455, horario: 'Hoy 4:30 pm', tipo: 'Contenedor' }
+        ];
+
+        const appState = {
+            mode: 'citizen',
+            nombre: localStorage.getItem('iq_nombre') || 'Vecino de Iquitos',
+            barrio: localStorage.getItem('iq_barrio') || 'Iquitos Centro (Plaza de Armas)',
+            celular: localStorage.getItem('iq_celular') || '',
+            puntos: parseInt(localStorage.getItem('iq_puntos') || '120', 10),
+            fotoTomada: false,
+            fotoBase64: '',
+            tipoResiduo: 'Contenedor Lleno',
+            selectedPinPlace: '',
+            selectedCoords: { lat: -3.7491, lng: -73.2442 },
+            cameraStream: null,
+            grabandoVozReg: false,
+            grabandoVozRep: false,
+            grabandoVozChat: false,
+            mapInstance: null,
+            markersLayer: null,
+            customPinMarker: null,
+            pins: JSON.parse(localStorage.getItem('iq_pins')) || defaultPins,
+            historial: JSON.parse(localStorage.getItem('iq_historial')) || [
+                { id: '#IQ-198', lugar: 'Jr. Próspero cdra. 3', tipo: 'Plástico', fecha: 'Ayer, 3:45 pm', puntos: '+50 pts', estado: 'Recolectado', foto: '' },
+                { id: '#IQ-185', lugar: 'Plaza 28 de Julio', tipo: 'Contenedor Lleno', fecha: '10 Dic, 10:20 am', puntos: '+50 pts', estado: 'Recolectado', foto: '' }
+            ]
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (localStorage.getItem('iq_nombre')) {
+                document.getElementById('input-nombre').value = appState.nombre;
+                document.getElementById('input-barrio').value = appState.barrio;
+                document.getElementById('input-celular').value = appState.celular;
+            }
+            updateUserUI();
+            renderHistory();
+            renderMunicipalPanel();
+            updateClock();
+            setInterval(updateClock, 1000);
+        });
+
+        // ==========================================
+        // CAMBIO ENTRE APP CIUDADANO Y CENTRAL MUNICIPAL
+        // ==========================================
+        function switchAppMode(mode) {
+            appState.mode = mode;
+            const btnCit = document.getElementById('role-citizen-btn');
+            const btnMuni = document.getElementById('role-muni-btn');
+
+            if (mode === 'municipal') {
+                btnMuni.className = 'px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-semibold transition flex items-center gap-1';
+                btnCit.className = 'px-2 py-0.5 rounded-md text-gray-300 hover:text-white text-[10px] font-semibold transition';
+                renderMunicipalPanel();
+                goToScreen(8);
+            } else {
+                btnCit.className = 'px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-semibold transition';
+                btnMuni.className = 'px-2 py-0.5 rounded-md text-gray-300 hover:text-white text-[10px] font-semibold transition flex items-center gap-1';
+                goToScreen(3);
+            }
+        }
+
+        // ==========================================
+        // NAVEGACIÓN ENTRE PANTALLAS
+        // ==========================================
+        function goToScreen(screenNumber) {
+            stopLiveCamera();
+
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(`screen-${screenNumber}`);
+            if (target) target.classList.add('active');
+
+            const bottomNav = document.getElementById('bottom-nav');
+            if ([3, 4, 5, 6, 7].includes(screenNumber)) {
+                bottomNav.classList.remove('hidden');
+                bottomNav.classList.add('flex');
+            } else {
+                bottomNav.classList.add('hidden');
+                bottomNav.classList.remove('flex');
+            }
+
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('text-emerald-700', 'font-semibold');
+                btn.classList.add('text-gray-400', 'font-medium');
+            });
+            const activeNav = document.getElementById(`nav-${screenNumber}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-gray-400', 'font-medium');
+                activeNav.classList.add('text-emerald-700', 'font-semibold');
+            }
+
+            if (screenNumber === 3) {
+                setTimeout(() => initRealMap(), 50);
+            }
+            if (screenNumber === 4) {
+                document.getElementById('report-gps-label').textContent = `GPS: ${appState.selectedPinPlace || appState.barrio}`;
+            }
+            if (screenNumber === 5) {
+                updateWhatsappLink();
+            }
+        }
+
+        // ==========================================
+        // MAPA REAL DE IQUITOS + GEOCODIFICACIÓN INVERSA
+        // ==========================================
+        function initRealMap() {
+            if (!appState.mapInstance) {
+                appState.mapInstance = L.map('real-iquitos-map', {
+                    center: [-3.7491, -73.2460],
+                    zoom: 14,
+                    zoomControl: false
+                });
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(appState.mapInstance);
+
+                appState.markersLayer = L.layerGroup().addTo(appState.mapInstance);
+
+                // Camión recolector en ruta real
+                const truckIcon = L.divIcon({
+                    className: 'truck-marker',
+                    html: '<i class="fas fa-truck"></i>',
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+                L.marker([-3.7525, -73.2450], { icon: truckIcon })
+                    .addTo(appState.mapInstance)
+                    .bindPopup('<b>Camión Municipal #04</b><br>En recorrido • Llega 4:00 pm');
+
+                // Permitir tocar cualquier calle del mapa para fijar un reporte exacto
+                appState.mapInstance.on('click', async (e) => {
+                    const { lat, lng } = e.latlng;
+                    appState.selectedCoords = { lat, lng };
+                    if (appState.customPinMarker) {
+                        appState.mapInstance.removeLayer(appState.customPinMarker);
+                    }
+                    const pinIcon = L.divIcon({
+                        className: 'custom-pin-red',
+                        html: '<i class="fas fa-map-pin"></i>',
+                        iconSize: [28, 28],
+                        iconAnchor: [14, 14]
+                    });
+                    appState.customPinMarker = L.marker([lat, lng], { icon: pinIcon }).addTo(appState.mapInstance);
+
+                    let streetName = `Punto GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                        const data = await res.json();
+                        if (data && data.address) {
+                            streetName = data.address.road || data.address.suburb || data.display_name.split(',')[0];
+                        }
+                    } catch (_) {}
+
+                    selectPin({
+                        lugar: streetName,
+                        estado: 'Punto seleccionado por ciudadano',
+                        status: 'red',
+                        lat,
+                        lng,
+                        horario: 'Hoy 4:00 pm'
+                    });
+                });
+
+                renderMapPins('all');
+            } else {
+                appState.mapInstance.invalidateSize();
+                renderMapPins('all');
+            }
+        }
+
+        function renderMapPins(filter) {
+            if (!appState.markersLayer) return;
+            appState.markersLayer.clearLayers();
+
+            appState.pins.forEach(pin => {
+                if (filter !== 'all' && pin.status !== filter) return;
+
+                const icon = L.divIcon({
+                    className: pin.status === 'red' ? 'custom-pin-red' : 'custom-pin-green',
+                    html: pin.status === 'red' ? '<i class="fas fa-exclamation"></i>' : '<i class="fas fa-trash-alt"></i>',
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13]
+                });
+
+                const marker = L.marker([pin.lat, pin.lng], { icon });
+                marker.on('click', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    selectPin(pin);
+                });
+                marker.addTo(appState.markersLayer);
+            });
+        }
+
+        function filterMapPins(type) {
+            ['all', 'green', 'red'].forEach(t => {
+                const el = document.getElementById(`filter-${t}`);
+                if (t === type) {
+                    el.className = 'flex-1 py-1.5 px-2 rounded-lg bg-gray-900 text-white flex items-center justify-center gap-1.5';
+                } else {
+                    el.className = 'flex-1 py-1.5 px-2 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center gap-1.5';
+                }
+            });
+            renderMapPins(type);
+        }
+
+        function selectPin(pin) {
+            appState.selectedPinPlace = pin.lugar;
+            appState.selectedCoords = { lat: pin.lat, lng: pin.lng };
+            const card = document.getElementById('map-info-card');
+            document.getElementById('pin-title').textContent = pin.lugar;
+            document.getElementById('pin-status').textContent = pin.estado;
+            document.getElementById('pin-schedule').textContent = `Recojo: ${pin.horario}`;
+            document.getElementById('pin-coords-text').textContent = `${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}`;
+
+            const dot = document.getElementById('pin-status-dot');
+            dot.className = pin.status === 'red' ? 'w-2.5 h-2.5 rounded-full bg-red-600' : 'w-2.5 h-2.5 rounded-full bg-emerald-600';
+
+            card.classList.remove('hidden');
+            if (appState.mapInstance) {
+                appState.mapInstance.flyTo([pin.lat, pin.lng], 15, { duration: 0.5 });
+            }
+        }
+
+        function locateUserOnMap() {
+            if (!navigator.geolocation) {
+                showToast("GPS no disponible en este navegador");
+                return;
+            }
+            showToast("Buscando señal GPS...");
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    appState.selectedCoords = { lat: latitude, lng: longitude };
+                    if (appState.mapInstance) {
+                        appState.mapInstance.flyTo([latitude, longitude], 16);
+                        const userIcon = L.divIcon({ className: 'user-gps-dot', iconSize: [16, 16], iconAnchor: [8, 8] });
+                        L.marker([latitude, longitude], { icon: userIcon }).addTo(appState.mapInstance).bindPopup('Tu ubicación actual').openPopup();
+                    }
+                    showToast("Ubicación GPS fijada");
+                },
+                () => {
+                    if (appState.mapInstance) {
+                        appState.mapInstance.flyTo([-3.7491, -73.2442], 15);
+                    }
+                    showToast("Centrado en Iquitos Centro");
+                }
+            );
+        }
+
+        function reportFromSelectedPin() {
+            document.getElementById('report-details').value = `Acumulación de residuos en ${appState.selectedPinPlace}.`;
+            goToScreen(4);
+        }
+
+        // ==========================================
+        // PANTALLA 2: REGISTRO Y VOZ REAL
+        // ==========================================
+        function saveRegistrationAndNext() {
+            const nombre = document.getElementById('input-nombre').value.trim();
+            const barrio = document.getElementById('input-barrio').value;
+            const celular = document.getElementById('input-celular').value.trim();
+
+            appState.nombre = nombre || 'Vecino de Iquitos';
+            appState.barrio = barrio;
+            appState.celular = celular;
+
+            localStorage.setItem('iq_nombre', appState.nombre);
+            localStorage.setItem('iq_barrio', appState.barrio);
+            localStorage.setItem('iq_celular', appState.celular);
+
+            updateUserUI();
+            goToScreen(3);
+        }
+
+        function toggleVoiceReg() {
+            const btn = document.getElementById('btn-voice-reg');
+            const status = document.getElementById('voice-reg-status');
+            const box = document.getElementById('voice-transcript-box');
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!appState.grabandoVozReg) {
+                appState.grabandoVozReg = true;
+                btn.classList.replace('bg-blue-700', 'bg-red-600');
+                status.textContent = "Escuchando tu voz... habla ahora";
+
+                if (SpeechRecognition) {
+                    try {
+                        const recognition = new SpeechRecognition();
+                        recognition.lang = 'es-PE';
+                        recognition.onresult = (e) => finishVoiceReg(btn, status, box, e.results[0][0].transcript);
+                        recognition.onerror = () => simulateVoiceReg(btn, status, box);
+                        recognition.start();
+                        return;
+                    } catch (err) {
+                        simulateVoiceReg(btn, status, box);
+                        return;
+                    }
+                }
+                simulateVoiceReg(btn, status, box);
+            } else {
+                appState.grabandoVozReg = false;
+                btn.classList.replace('bg-red-600', 'bg-blue-700');
+                status.textContent = "Toca el micrófono para dictar";
+            }
+        }
+
+        function simulateVoiceReg(btn, status, box) {
+            setTimeout(() => {
+                if (appState.grabandoVozReg) {
+                    finishVoiceReg(btn, status, box, "Contenedor verde lleno en la esquina de Jr. Putumayo con Malecón.");
+                }
+            }, 2000);
+        }
+
+        function finishVoiceReg(btn, status, box, transcript) {
+            appState.grabandoVozReg = false;
+            btn.classList.replace('bg-red-600', 'bg-blue-700');
+            status.textContent = "Reporte dictado con éxito:";
+            box.textContent = `"${transcript}"`;
+            box.classList.remove('hidden');
+            document.getElementById('report-details').value = transcript;
+            showToast("Audio convertido a texto");
+        }
+
+        // ==========================================
+        // PANTALLA 4: CÁMARA REAL + RECONOCIMIENTO IA DE RESIDUOS
+        // ==========================================
+        async function triggerCamera() {
+            const video = document.getElementById('live-camera-video');
+            const canvas = document.getElementById('captured-photo-canvas');
+            const imgPreview = document.getElementById('uploaded-photo-preview');
+            const placeholder = document.getElementById('camera-placeholder');
+            const btnLabel = document.getElementById('btn-cam-label');
+
+            if (!video.classList.contains('hidden')) {
+                canvas.width = video.videoWidth || 640;
+                canvas.height = video.videoHeight || 480;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+                stopLiveCamera();
+                imgPreview.classList.add('hidden');
+                canvas.classList.remove('hidden');
+                btnLabel.textContent = 'Volver a Tomar';
+                await processPhotoWithAI(dataUrl);
+                return;
+            }
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    appState.cameraStream = stream;
+                    video.srcObject = stream;
+                    placeholder.classList.add('hidden');
+                    canvas.classList.add('hidden');
+                    imgPreview.classList.add('hidden');
+                    document.getElementById('photo-metadata-bar').classList.add('hidden');
+                    video.classList.remove('hidden');
+                    btnLabel.textContent = 'Capturar Ahora';
+                    return;
+                } catch (err) {
+                    document.getElementById('file-photo-input').click();
+                }
+            } else {
+                document.getElementById('file-photo-input').click();
+            }
+        }
+
+        function handleFilePhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = e.target.result;
+                const imgPreview = document.getElementById('uploaded-photo-preview');
+                imgPreview.src = dataUrl;
+                document.getElementById('camera-placeholder').classList.add('hidden');
+                document.getElementById('captured-photo-canvas').classList.add('hidden');
+                imgPreview.classList.remove('hidden');
+                document.getElementById('btn-cam-label').textContent = 'Cambiar Foto';
+                await processPhotoWithAI(dataUrl);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function processPhotoWithAI(dataUrl) {
+            appState.fotoTomada = true;
+            appState.fotoBase64 = dataUrl;
+            const overlay = document.getElementById('ai-analyzing-overlay');
+            overlay.classList.remove('hidden');
+
+            let detectedCategory = 'Contenedor Lleno';
+            let aiSummary = '';
+
+            try {
+                const base64Clean = dataUrl.split(',')[1];
+                const mimeType = dataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: "Analiza esta imagen de residuos sólidos urbanos en Iquitos, Perú. Responde estrictamente en JSON con dos claves: 'categoria' (debe ser exactamente una de: 'Contenedor Lleno', 'Plástico', 'Orgánico', 'Desmonte') y 'descripcion' (una frase breve de máximo 12 palabras describiendo lo que se ve)." },
+                            { inlineData: { mimeType, data: base64Clean } }
+                        ]
+                    }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const response = await fetch(GEMINI_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    const parsed = JSON.parse(text);
+                    if (['Contenedor Lleno', 'Plástico', 'Orgánico', 'Desmonte'].includes(parsed.categoria)) {
+                        detectedCategory = parsed.categoria;
+                    }
+                    if (parsed.descripcion) {
+                        aiSummary = parsed.descripcion;
+                    }
+                }
+            } catch (_) {
+                // Respaldo fluido si no hay conexión con el endpoint
+            }
+
+            overlay.classList.add('hidden');
+
+            // Aplicar categoría detectada por IA
+            const chipBtn = document.querySelector(`.waste-chip[data-type="${detectedCategory}"]`);
+            if (chipBtn) selectWasteType(chipBtn, detectedCategory);
+            document.getElementById('ai-confidence-label').classList.remove('hidden');
+
+            if (aiSummary && !document.getElementById('report-details').value.trim()) {
+                document.getElementById('report-details').value = aiSummary;
+            }
+
+            const metaBar = document.getElementById('photo-metadata-bar');
+            metaBar.classList.remove('hidden');
+            document.getElementById('ai-detection-badge').innerHTML = `<i class="fas fa-robot mr-1"></i> IA: ${detectedCategory}`;
+            document.getElementById('photo-timestamp').textContent = `${appState.selectedCoords.lat.toFixed(4)}, ${appState.selectedCoords.lng.toFixed(4)}`;
+            showToast(`IA detectó: ${detectedCategory}`);
+        }
+
+        function stopLiveCamera() {
+            const video = document.getElementById('live-camera-video');
+            if (appState.cameraStream) {
+                appState.cameraStream.getTracks().forEach(track => track.stop());
+                appState.cameraStream = null;
+            }
+            video.classList.add('hidden');
+        }
+
+        function selectWasteType(btn, type) {
+            appState.tipoResiduo = type;
+            document.querySelectorAll('.waste-chip').forEach(chip => {
+                chip.className = 'waste-chip py-2 px-1 rounded-lg bg-white text-gray-700 border border-gray-300 text-center';
+            });
+            btn.className = 'waste-chip py-2 px-1 rounded-lg bg-emerald-700 text-white border border-emerald-700 text-center';
+            if (appState.fotoTomada) {
+                document.getElementById('ai-detection-badge').innerHTML = `<i class="fas fa-robot mr-1"></i> IA: ${type}`;
+            }
+        }
+
+        function toggleVoiceReport() {
+            const btn = document.getElementById('btn-voice-rep');
+            const textarea = document.getElementById('report-details');
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!appState.grabandoVozRep) {
+                appState.grabandoVozRep = true;
+                btn.classList.replace('bg-blue-700', 'bg-red-600');
+                showToast("Dicta tu reporte ahora...");
+
+                if (SpeechRecognition) {
+                    try {
+                        const recognition = new SpeechRecognition();
+                        recognition.lang = 'es-PE';
+                        recognition.onresult = (e) => finishVoiceReport(btn, textarea, e.results[0][0].transcript);
+                        recognition.onerror = () => simulateVoiceReport(btn, textarea);
+                        recognition.start();
+                        return;
+                    } catch (err) {
+                        simulateVoiceReport(btn, textarea);
+                        return;
+                    }
+                }
+                simulateVoiceReport(btn, textarea);
+            } else {
+                appState.grabandoVozRep = false;
+                btn.classList.replace('bg-red-600', 'bg-blue-700');
+            }
+        }
+
+        function simulateVoiceReport(btn, textarea) {
+            setTimeout(() => {
+                if (appState.grabandoVozRep) {
+                    const lugar = appState.selectedPinPlace || appState.barrio;
+                    finishVoiceReport(btn, textarea, `Reporte de ${appState.tipoResiduo.toLowerCase()} en ${lugar}, requiere recojo urgente.`);
+                }
+            }, 1800);
+        }
+
+        function finishVoiceReport(btn, textarea, transcript) {
+            appState.grabandoVozRep = false;
+            btn.classList.replace('bg-red-600', 'bg-blue-700');
+            textarea.value = transcript;
+            showToast("Audio agregado al reporte");
+        }
+
+        function submitReport() {
+            const detalle = document.getElementById('report-details').value.trim();
+            if (!appState.fotoTomada && detalle === '') {
+                showToast("Toma una foto o dicta tu reporte antes de enviar");
+                return;
+            }
+
+            appState.puntos += 50;
+            localStorage.setItem('iq_puntos', appState.puntos.toString());
+
+            const ticketCode = `#IQ-${Math.floor(205 + Math.random() * 700)}`;
+            document.getElementById('report-ticket').textContent = ticketCode;
+
+            const lugarReporte = appState.selectedPinPlace || appState.barrio;
+            const newReportObj = {
+                id: ticketCode,
+                lugar: lugarReporte,
+                tipo: appState.tipoResiduo,
+                detalle: detalle || 'Sin observaciones adicionales',
+                fecha: 'Hoy, recién enviado',
+                puntos: '+50 pts',
+                estado: 'Pendiente de recojo',
+                ciudadano: appState.nombre,
+                foto: appState.fotoBase64 || ''
+            };
+
+            appState.historial.unshift(newReportObj);
+            localStorage.setItem('iq_historial', JSON.stringify(appState.historial));
+
+            appState.pins.push({
+                id: Date.now(),
+                ticket: ticketCode,
+                lugar: lugarReporte,
+                estado: `${appState.tipoResiduo} (Reportado)`,
+                status: 'red',
+                lat: appState.selectedCoords.lat || -3.7491,
+                lng: appState.selectedCoords.lng || -73.2442,
+                horario: 'Hoy 4:00 pm',
+                tipo: appState.tipoResiduo
+            });
+            localStorage.setItem('iq_pins', JSON.stringify(appState.pins));
+
+            updateUserUI();
+            renderMapPins('all');
+            renderHistory();
+            renderMunicipalPanel();
+
+            // Limpiar visor
+            appState.fotoTomada = false;
+            appState.fotoBase64 = '';
+            appState.selectedPinPlace = '';
+            document.getElementById('camera-placeholder').classList.remove('hidden');
+            document.getElementById('captured-photo-canvas').classList.add('hidden');
+            document.getElementById('uploaded-photo-preview').classList.add('hidden');
+            document.getElementById('photo-metadata-bar').classList.add('hidden');
+            document.getElementById('ai-confidence-label').classList.add('hidden');
+            document.getElementById('btn-cam-label').textContent = 'Tomar Foto';
+
+            goToScreen(5);
+        }
+
+        // ==========================================
+        // PANEL MUNICIPAL EN TIEMPO REAL (PANTALLA 8)
+        // ==========================================
+        function renderMunicipalPanel() {
+            const list = document.getElementById('municipal-reports-list');
+            const activeRedPins = appState.pins.filter(p => p.status === 'red');
+            document.getElementById('muni-alert-badge').textContent = activeRedPins.length;
+
+            if (activeRedPins.length === 0) {
+                list.innerHTML = `<div class="bg-white p-4 rounded-xl border border-gray-200 text-center text-xs text-gray-500">Todos los puntos críticos de Iquitos han sido atendidos.</div>`;
+                return;
+            }
+
+            list.innerHTML = activeRedPins.map(pin => `
+                <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="inline-block text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded mb-1">${pin.tipo || 'Alerta'}</span>
+                            <h4 class="text-xs font-bold text-gray-900">${pin.lugar}</h4>
+                            <p class="text-[11px] text-gray-500 font-mono">GPS: ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}</p>
+                        </div>
+                        <button onclick="markPointCollected(${pin.id})" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition shrink-0">
+                            ✓ Recolectado
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function markPointCollected(pinId) {
+            const pin = appState.pins.find(p => p.id === pinId);
+            if (pin) {
+                pin.status = 'green';
+                pin.estado = 'Contenedor Vacío (Atendido)';
+                localStorage.setItem('iq_pins', JSON.stringify(appState.pins));
+                updateUserUI();
+                renderMunicipalPanel();
+                renderMapPins('all');
+                showToast(`Punto "${pin.lugar}" actualizado a Contenedor Vacío`);
+            }
+        }
+
+        // ==========================================
+        // PANTALLA 5, 6, 7 (WHATSAPP, CANJE, ASISTENTE IA)
+        // ==========================================
+        function updateWhatsappLink() {
+            const btn = document.getElementById('whatsapp-btn');
+            const ticket = document.getElementById('report-ticket').textContent;
+            const detalle = document.getElementById('report-details').value.trim();
+            const msg = `Hola Municipalidad Provincial de Maynas (Iquitos Limpia), soy ${appState.nombre} del sector ${appState.barrio}. Envié el reporte ${ticket} (${appState.tipoResiduo}).${detalle ? ' Detalle: ' + detalle : ''}`;
+            btn.href = `https://wa.me/51965000000?text=${encodeURIComponent(msg)}`;
+        }
+
+        function redeemPoints() {
+            if (appState.puntos < 100) {
+                showToast("Necesitas al menos 100 puntos para canjear");
+                return;
+            }
+            appState.puntos -= 100;
+            localStorage.setItem('iq_puntos', appState.puntos.toString());
+            updateUserUI();
+            const code = `VALE-IQ-${Math.floor(1000 + Math.random() * 9000)}`;
+            document.getElementById('voucher-code-text').textContent = code;
+            document.getElementById('redeem-voucher-box').classList.remove('hidden');
+            showToast("Canje exitoso: -100 puntos");
+        }
+
+        function updateUserUI() {
+            const initials = appState.nombre.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'IQ';
+            document.getElementById('avatar-initials').textContent = initials;
+            document.getElementById('user-greeting').textContent = appState.nombre.split(' ')[0];
+            document.getElementById('header-barrio').textContent = appState.barrio;
+            document.getElementById('header-points').textContent = `${appState.puntos} pts`;
+            document.getElementById('total-points-badge').textContent = `${appState.puntos} pts`;
+            document.getElementById('history-points-badge').textContent = `${appState.puntos} pts`;
+            document.getElementById('history-points-title').textContent = `${appState.puntos} puntos`;
+
+            const redCount = appState.pins.filter(p => p.status === 'red').length;
+            const greenCount = appState.pins.filter(p => p.status === 'green').length + 15;
+            document.getElementById('stat-clean').textContent = greenCount;
+            document.getElementById('stat-full').textContent = redCount;
+            document.getElementById('muni-alert-badge').textContent = redCount;
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('reports-history-list');
+            list.innerHTML = appState.historial.map(item => `
+                <div class="bg-white p-3 rounded-xl border border-gray-200 flex items-center justify-between gap-2.5">
+                    ${item.foto ? `<img src="${item.foto}" class="w-11 h-11 rounded-lg object-cover border border-gray-200 shrink-0" alt="Evidencia">` : ''}
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-gray-900 truncate">${item.lugar} <span class="text-gray-400 font-normal">${item.id}</span></p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">${item.tipo} • ${item.fecha}</p>
+                    </div>
+                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-200 shrink-0">${item.puntos}</span>
+                </div>
+            `).join('');
+        }
+
+        function toggleVoiceChat() {
+            const btn = document.getElementById('btn-voice-chat');
+            const input = document.getElementById('chat-input');
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!appState.grabandoVozChat) {
+                appState.grabandoVozChat = true;
+                btn.classList.replace('bg-gray-100', 'bg-red-600');
+                btn.classList.replace('text-blue-700', 'text-white');
+                if (SpeechRecognition) {
+                    try {
+                        const recognition = new SpeechRecognition();
+                        recognition.lang = 'es-PE';
+                        recognition.onresult = (e) => {
+                            appState.grabandoVozChat = false;
+                            btn.classList.replace('bg-red-600', 'bg-gray-100');
+                            btn.classList.replace('text-white', 'text-blue-700');
+                            input.value = e.results[0][0].transcript;
+                            sendChatMessage();
+                        };
+                        recognition.onerror = () => {
+                            appState.grabandoVozChat = false;
+                            btn.classList.replace('bg-red-600', 'bg-gray-100');
+                            btn.classList.replace('text-white', 'text-blue-700');
+                            input.value = "¿A qué hora pasa el camión por mi calle?";
+                            sendChatMessage();
+                        };
+                        recognition.start();
+                        return;
+                    } catch (_) {}
+                }
+                setTimeout(() => {
+                    appState.grabandoVozChat = false;
+                    btn.classList.replace('bg-red-600', 'bg-gray-100');
+                    btn.classList.replace('text-white', 'text-blue-700');
+                    input.value = "¿A qué hora pasa el camión por mi calle?";
+                    sendChatMessage();
+                }, 1500);
+            }
+        }
+
+        function sendQuickChat(question) {
+            document.getElementById('chat-input').value = question;
+            sendChatMessage();
+        }
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const container = document.getElementById('chat-messages');
+            container.innerHTML += `
+                <div class="flex justify-end">
+                    <div class="bg-emerald-700 text-white p-3 rounded-2xl rounded-tr-none max-w-[80%] text-xs shadow-sm">
+                        ${text}
+                    </div>
+                </div>
+            `;
+            input.value = '';
+            container.scrollTop = container.scrollHeight;
+
+            const typingId = `typing-${Date.now()}`;
+            container.innerHTML += `
+                <div id="${typingId}" class="bg-white p-3 rounded-2xl rounded-tl-none border border-gray-200 max-w-[75%] text-xs text-gray-500">
+                    Escribiendo respuesta...
+                </div>
+            `;
+            container.scrollTop = container.scrollHeight;
+
+            let reply = "";
+            try {
+                const payload = {
+                    contents: [{ role: "user", parts: [{ text }] }],
+                    systemInstruction: {
+                        parts: [{ text: `Eres el asistente virtual oficial de 'Iquitos Limpia' de la Municipalidad Provincial de Maynas (Iquitos, Loreto, Perú). El usuario vive en ${appState.barrio}. Responde de forma breve, amable y clara (máximo 3 líneas). Datos clave: el camión recolector pasa hoy a las 4:00 pm; el vidrio debe envolverse en cartón y entregarse en mano o en el punto limpio de Plaza 28 de Julio; los residuos se separan en orgánicos (bolsa negra/marrón) y reciclables limpios (bolsa verde/blanca).` }]
+                    }
+                };
+                const res = await fetch(GEMINI_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            } catch (_) {}
+
+            if (!reply) {
+                const lower = text.toLowerCase();
+                if (lower.includes('vidrio')) {
+                    reply = "Envuelve el vidrio roto o botellas en cartón rotulado y entrégalo directamente al personal recolector o llévalo al punto limpio de Plaza 28 de Julio.";
+                } else if (lower.includes('separo') || lower.includes('basura') || lower.includes('recicl')) {
+                    reply = "Separa en dos bolsas: orgánicos (restos de comida y cáscaras) y aprovechables limpios (botellas plásticas, cartón y latas) para ganar eco-puntos.";
+                } else {
+                    reply = `Para tu sector (${appState.barrio}), el camión recolector pasa hoy en el turno tarde a las 4:00 pm. Saca tus bolsas 15 minutos antes.`;
+                }
+            }
+
+            const typingEl = document.getElementById(typingId);
+            if (typingEl) typingEl.remove();
+
+            container.innerHTML += `
+                <div class="bg-white p-3 rounded-2xl rounded-tl-none border border-gray-200 max-w-[85%] text-xs text-gray-800 shadow-sm">
+                    ${reply}
+                </div>
+            `;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            document.getElementById('toast-text').textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+    </script>
+</body>
+</html>
